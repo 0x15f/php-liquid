@@ -362,7 +362,7 @@ class StandardFilters extends FiltersProvider
             $this->context->resourceLimits->checkStringSize(6.0 * strlen($input));
         }
 
-        return self::pregResult(preg_replace_callback('/[><"\']|&(?!([a-zA-Z]{1,32}|#\d{1,10});)/', fn (array $match) => self::HTML_ESCAPE[$match[0]], $input), 'escape_once');
+        return self::pregResult(preg_replace_callback('/[><"\']|&(?!(?:[a-zA-Z]++|#\d++);)/', fn (array $match) => self::HTML_ESCAPE[$match[0]], $input), 'escape_once');
     }
 
     /**

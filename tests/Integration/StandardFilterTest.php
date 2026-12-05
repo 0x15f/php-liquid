@@ -86,6 +86,8 @@ test('escape', function () {
 
 test('escape once', function () {
     expect($this->filters->invoke($this->context, 'escape_once', '&lt;strong&gt;Hulk</strong>'))->toBe('&lt;strong&gt;Hulk&lt;/strong&gt;');
+    expect($this->filters->invoke($this->context, 'escape_once', '&#00000000065;'))->toBe('&#00000000065;');
+    expect($this->filters->invoke($this->context, 'escape_once', '&CounterClockwiseContourIntegral;'))->toBe('&CounterClockwiseContourIntegral;');
 });
 
 test('escape once fails closed or escapes hostile input', function () {
