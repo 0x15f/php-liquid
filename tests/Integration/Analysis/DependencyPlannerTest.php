@@ -65,7 +65,7 @@ test('planner bounds work while traversing repeated static renders', function ()
     for ($index = 0; $index < 40; $index++) {
         $partials['s'.$index] = $index === 39
             ? '{{ product.title }}'
-            : "{% render 's".($index + 1)."' %}{% render 's".($index + 1)."' %}{{ product.title }}";
+            : "{% if a %}{% render 's".($index + 1)."' %}{% render 's".($index + 1)."' %}{% endif %}{{ product.title }}";
     }
     $environment = EnvironmentFactory::new()->setFilesystem(new Keepsuit\Liquid\Tests\Stubs\StubFileSystem($partials))->build();
     $loadCalls = 0;

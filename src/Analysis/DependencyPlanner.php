@@ -217,6 +217,9 @@ final class DependencyPlanner
     /** @param array<string, ?string> $aliases */
     private function invalidateAssignments(mixed $node, array &$aliases, int $depth = 0): void
     {
+        if ($this->exhausted) {
+            return;
+        }
         if ($depth > 128 || $node instanceof RenderTag) {
             return;
         }
