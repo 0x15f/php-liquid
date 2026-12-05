@@ -362,7 +362,7 @@ class StandardFilters extends FiltersProvider
             $this->context->resourceLimits->checkStringSize(6.0 * strlen($input));
         }
 
-        return preg_replace_callback('/[><"\']|&(?!([a-zA-Z]+|#\d+);)/', fn (array $match) => self::HTML_ESCAPE[$match[0]], $input) ?? $input;
+        return self::pregResult(preg_replace_callback('/[><"\']|&(?!([a-zA-Z]{1,32}|#\d{1,10});)/', fn (array $match) => self::HTML_ESCAPE[$match[0]], $input), 'escape_once');
     }
 
     /**
@@ -520,7 +520,7 @@ class StandardFilters extends FiltersProvider
             $this->context->resourceLimits->checkStringSize(7.0 * strlen($input));
         }
 
-        return preg_replace('/\r?\n/', "<br />\n", $input) ?? $input;
+        return self::pregResult(preg_replace('/\r?\n/', "<br />\n", $input), 'newline_to_br');
     }
 
     /**
@@ -791,7 +791,7 @@ class StandardFilters extends FiltersProvider
             return '';
         }
 
-        return preg_replace('/\s+/', ' ', $input) ?? $input;
+        return self::pregResult(preg_replace('/\s+/', ' ', $input), 'squish');
     }
 
     /**
@@ -803,7 +803,7 @@ class StandardFilters extends FiltersProvider
         $stripHtmlTags = '/<.*?>/s';
         $stripHtmlBlocks = '/<script.*?<\/script>|<!--.*?-->|<style.*?<\/style>/s';
 
-        return preg_replace([$stripHtmlBlocks, $stripHtmlTags], '', $input) ?? $input;
+        return self::pregResult(preg_replace([$stripHtmlBlocks, $stripHtmlTags], '', $input), 'strip_html');
     }
 
     /**
@@ -813,7 +813,7 @@ class StandardFilters extends FiltersProvider
     {
         $input = FilterCoercion::toString($input);
 
-        return preg_replace('/\r?\n/', '', $input) ?? $input;
+        return self::pregResult(preg_replace('/\r?\n/', '', $input), 'strip_newlines');
     }
 
     /**
@@ -1213,5 +1213,14 @@ class StandardFilters extends FiltersProvider
         }
 
         return true;
+    }
+
+    private static function pregResult(string|array|null $result, string $filter): string
+    {
+        if (! is_string($result)) {
+            throw new InvalidArgumentException("{$filter} filter failed: ".preg_last_error_msg());
+        }
+
+        return $result;
     }
 }

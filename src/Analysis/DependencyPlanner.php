@@ -36,13 +36,20 @@ final class DependencyPlanner
     /** @var array<string, true> */
     private array $stack = [];
 
+    /** @var array<string, ParsedTemplate> */
+    private array $partials = [];
+
+    private int $visits = 0;
+
+    private bool $exhausted = false;
+
     /** @param Closure(string): ParsedTemplate $loadPartial */
-    public function __construct(private readonly Closure $loadPartial) {}
+    public function __construct(private readonly Closure $loadPartial, private readonly int $maxVisits = 100_000) {}
 
     public function analyse(ParsedTemplate $template): DependencyPlan
     {
         // Independent scans, even when the planner is reused in a long-lived worker.
-        $scan = new self($this->loadPartial);
+        $scan = new self($this->loadPartial, $this->maxVisits);
         $aliases = [];
         $scan->walk($template->root->body, $aliases);
         $paths = array_keys($scan->paths);
@@ -81,6 +88,15 @@ final class DependencyPlanner
     /** @param array<string, ?string> $aliases */
     private function walk(mixed $node, array &$aliases, int $depth = 0): void
     {
+        if ($this->exhausted) {
+            return;
+        }
+        if (++$this->visits > $this->maxVisits) {
+            $this->exhausted = true;
+            $this->reasons['analysis budget exceeded'] = true;
+
+            return;
+        }
         if ($depth > 128) {
             $this->reasons['analysis depth limit'] = true;
 
@@ -165,7 +181,8 @@ final class DependencyPlanner
             }
             $this->stack[$name] = true;
             try {
-                $this->walk(($this->loadPartial)($name)->root->body, $inner, $depth + 1);
+                $this->partials[$name] ??= ($this->loadPartial)($name);
+                $this->walk($this->partials[$name]->root->body, $inner, $depth + 1);
             } finally {
                 unset($this->stack[$name]);
             }

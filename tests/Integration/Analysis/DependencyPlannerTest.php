@@ -22,6 +22,7 @@ test('planner follows aliases and nested snippets without executing them', funct
     expect($plan->templates)->toBe(['card', 'price']);
     expect($plan->loops[0])->toBe(['path' => 'collection.products', 'limit' => 24, 'offset' => 3, 'reversed' => true, 'static_window' => true]);
     expect(json_decode(json_encode($plan), true)['version'])->toBe(1);
+    expect($plan->runtimeReasons)->not->toContain('analysis budget exceeded');
 });
 
 test('planner marks dynamic lookups and preserves their input dependencies', function () {
@@ -56,6 +57,33 @@ test('planner reports dynamic snippets without trying to load a guessed name', f
     $plan = $planner->analyse($env->parseString('{% render snippet, product: product %}'));
     expect($plan->runtimeReasons)->toContain('dynamic snippet name');
     expect($plan->paths)->toContain('snippet', 'product');
+});
+
+test('planner bounds work while traversing repeated static renders', function () {
+    /** @var array<string, string> $partials */
+    $partials = [];
+    for ($index = 0; $index < 40; $index++) {
+        $partials['s'.$index] = $index === 39
+            ? '{{ product.title }}'
+            : "{% render 's".($index + 1)."' %}{% render 's".($index + 1)."' %}{{ product.title }}";
+    }
+    $environment = EnvironmentFactory::new()->setFilesystem(new Keepsuit\Liquid\Tests\Stubs\StubFileSystem($partials))->build();
+    $loadCalls = 0;
+    $planner = new DependencyPlanner(function (string $name) use ($environment, $partials, &$loadCalls) {
+        $loadCalls++;
+
+        return $environment->parseString($partials[$name], $name);
+    });
+    $root = $environment->parseString("{% render 's0' %}");
+
+    $start = hrtime(true);
+    $plan = $planner->analyse($root);
+    $elapsed = (hrtime(true) - $start) / 1_000_000_000;
+
+    expect($elapsed)->toBeLessThan(2);
+    expect($plan->runtimeReasons)->toContain('analysis budget exceeded');
+    expect($loadCalls)->toBeLessThanOrEqual(40);
+    expect($plan->templates)->toContain('s0');
 });
 
 test('explicit snippet arguments override its implicit variable alias', function () {
