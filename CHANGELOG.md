@@ -1,5 +1,12 @@
 # Open-source release
 
+## [0.2.1](https://github.com/0x15f/php-liquid/compare/v0.2.0...v0.2.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** pin release automation to the action commit ([9f0e0a1](https://github.com/0x15f/php-liquid/commit/9f0e0a1862063ac15466d05ca393cdd6eca8a2bc))
+
 ## 0.2.0 — Restricted templates and stable streaming
 
 - Restricted execution for user-authored templates, with bounded parsing, PHP capabilities, collection materialization, intermediate buffers, assignments, work and cooperative deadlines.
