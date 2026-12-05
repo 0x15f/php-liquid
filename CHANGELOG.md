@@ -2,10 +2,18 @@
 
 ## [0.2.1](https://github.com/0x15f/php-liquid/compare/v0.2.0...v0.2.1) (2026-12-05)
 
+### Security fixes
 
-### Bug Fixes
+- Fail closed on PCRE errors in `escape_once`, `strip_html`, `newline_to_br`, `squish` and `strip_newlines`: throw an exception instead of returning unsanitized input. Use possessive quantifiers in `escape_once` to avoid entity-lookahead backtracking. ([#3](https://github.com/0x15f/php-liquid/pull/3))
+- Bound dependency analysis with a configurable node-visit budget (100,000 by default), stop assignment invalidation when exhausted, and cache loaded partials per scan. Plans report `analysis budget exceeded` when the limit is reached, preventing unbounded fan-out traversal. ([#3](https://github.com/0x15f/php-liquid/pull/3))
 
-* **ci:** pin release automation to the action commit ([9f0e0a1](https://github.com/0x15f/php-liquid/commit/9f0e0a1862063ac15466d05ca393cdd6eca8a2bc))
+### Tooling and maintenance
+
+- Fix PHPStan errors in Laravel CI. ([#4](https://github.com/0x15f/php-liquid/pull/4))
+- Add Conventional Commit checks, commit hooks, release automation and project badges; pin release automation to an action commit. ([#5](https://github.com/0x15f/php-liquid/pull/5))
+- Update `actions/setup-node` to 7.2.0, `googleapis/release-please-action` to 5.0.0, both commitlint packages to 21.3.0 and `lint-staged` to 17.6.3. ([#6](https://github.com/0x15f/php-liquid/pull/6), [#11](https://github.com/0x15f/php-liquid/pull/11), [#12](https://github.com/0x15f/php-liquid/pull/12))
+
+Applications that encounter PCRE failures in these filters now receive an exception. General-purpose HTML sanitization still requires an appropriate dedicated sanitizer.
 
 ## 0.2.0 — Restricted templates and stable streaming
 
