@@ -1,0 +1,21 @@
+{
+  "name": "php-liquid-tooling",
+  "private": true,
+  "scripts": {
+    "prepare": "husky",
+    "format:staged": "lint-staged",
+    "commitlint": "commitlint",
+    "format:check": "prettier --check .github .husky package.json commitlint.config.cjs .lintstagedrc.json .prettierrc.json release-please-config.json .release-please-manifest.json",
+    "check": "vendor/bin/phpstan analyse --memory-limit=512M && vendor/bin/pint --test && composer test"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.7",
+    "prettier": "^3.7.4",
+    "@commitlint/cli": "^20.1.0",
+    "@commitlint/config-conventional": "^20.0.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

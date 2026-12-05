@@ -1,5 +1,12 @@
 # PHP Liquid
 
+[![CI](https://github.com/0x15f/php-liquid/actions/workflows/run-tests.yml/badge.svg?branch=main)](https://github.com/0x15f/php-liquid/actions/workflows/run-tests.yml)
+[![Laravel and Redis](https://github.com/0x15f/php-liquid/actions/workflows/laravel.yml/badge.svg?branch=main)](https://github.com/0x15f/php-liquid/actions/workflows/laravel.yml)
+[![Code style](https://github.com/0x15f/php-liquid/actions/workflows/fix-php-code-style-issues.yml/badge.svg?branch=main)](https://github.com/0x15f/php-liquid/actions/workflows/fix-php-code-style-issues.yml)
+[![Latest stable version](https://img.shields.io/packagist/v/0x15f/liquid)](https://packagist.org/packages/0x15f/liquid)
+[![Total downloads](https://img.shields.io/packagist/dt/0x15f/liquid)](https://packagist.org/packages/0x15f/liquid)
+[![License](https://img.shields.io/packagist/l/0x15f/liquid)](LICENSE.md)
+
 Liquid templates for PHP and Laravel, with compiled PHP rendering, Redis-backed template caching and bounded data loading.
 
 Derived from [Keepsuit PHP Liquid](https://github.com/keepsuit/php-liquid), preserving its MIT license and attribution. The Composer package is `0x15f/liquid`; the PHP namespace remains `Keepsuit\Liquid`. It replaces, and cannot be installed alongside, `keepsuit/liquid`.
@@ -190,7 +197,7 @@ does not depend on the numeric locale. Like Shopify, `plus`, `minus`, `times`, `
 
 `tablerow` follows Shopify's HTML whitespace: a newline after the first `<tr>`, adjacent cells,
 `\n` between rows and after the final `</tr>`. Whitespace-control markers on `raw` delimiters trim
-only the surrounding text: `{%- raw -%} a {%- endraw -%}` renders ` a `.
+only the surrounding text: `{%- raw -%} a {%- endraw -%}` renders `a`.
 
 **Compatibility change:** float strings and `tablerow` HTML differ from earlier releases. Prices,
 string conversions and exact-output snapshots may need updating.
@@ -485,14 +492,14 @@ But this package provides some custom tags and filters that you can use.
 ### Filters
 
 - `TernaryFilter`
-    - `ternary`: adds a ternary operator.
-        ```liquid
-        {{ condition | ternary: true_value, false_value }}
+  - `ternary`: adds a ternary operator.
+    ```liquid
+    {{ condition | ternary: true_value, false_value }}
 
-        # Example
-        {{ true | ternary: 'yes', 'no' }} # yes
-        {{ false | ternary: 'yes', 'no' }} # no
-        ```
+    # Example
+    {{ true | ternary: 'yes', 'no' }} # yes
+    {{ false | ternary: 'yes', 'no' }} # no
+    ```
 
 ## Testing and contributing
 
