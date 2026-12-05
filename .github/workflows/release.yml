@@ -1,0 +1,88 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  tests:
+    uses: ./.github/workflows/run-tests.yml
+  integration:
+    uses: ./.github/workflows/laravel.yml
+  style:
+    uses: ./.github/workflows/fix-php-code-style-issues.yml
+  release:
+    needs: [tests, integration, style]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Propose version and changelog or create draft release
+        if: github.ref == 'refs/heads/main'
+        id: release
+        uses: googleapis/release-please-action@8b8fd2cc23b2e18957157a9d923d75aa0c6f6ad5 # v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      # GITHUB_TOKEN-created PRs and tags do not trigger further workflows.
+      - name: Run checks on the release PR
+        if: steps.release.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR: ${{ steps.release.outputs.pr }}
+        run: |
+          PR_NUMBER=$(jq -r .number <<< "$RELEASE_PR")
+          PR_BRANCH=$(gh pr view "$PR_NUMBER" --json headRefName --jq .headRefName)
+          gh workflow run run-tests.yml --ref "$PR_BRANCH"
+          gh workflow run laravel.yml --ref "$PR_BRANCH"
+          gh workflow run fix-php-code-style-issues.yml --ref "$PR_BRANCH"
+          gh workflow run conventions.yml --ref "$PR_BRANCH"
+      - name: Select release tag
+        id: tag
+        env:
+          GENERATED_TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            echo "name=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          elif [[ -n "$GENERATED_TAG" ]]; then
+            echo "name=$GENERATED_TAG" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate tag and build source archive
+        if: steps.tag.outputs.name != ''
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Select a stable vMAJOR.MINOR.PATCH tag.'; exit 1; }
+          git fetch origin --tags
+          RELEASE_SHA=$(git rev-parse "$RELEASE_TAG^{commit}")
+          git merge-base --is-ancestor "$RELEASE_SHA" origin/main
+          [[ "$RELEASE_SHA" == "$(git rev-parse HEAD)" ]] || { echo 'Release must match the verified commit.'; exit 1; }
+          mkdir -p dist
+          git archive --format=zip --prefix="php-liquid-${RELEASE_TAG}/" --output="dist/php-liquid-${RELEASE_TAG}.zip" "$RELEASE_TAG"
+          cd dist
+          sha256sum *.zip > SHA256SUMS
+      - name: Publish verified release with assets
+        if: steps.tag.outputs.name != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          if gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft > "$RUNNER_TEMP/release-state"; then
+            if [[ "$(cat "$RUNNER_TEMP/release-state")" != true ]]; then
+              echo 'Release already published; leaving assets unchanged.'
+              exit 0
+            fi
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "$RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" dist/* --clobber
+          gh release edit "$RELEASE_TAG" --draft=false --latest

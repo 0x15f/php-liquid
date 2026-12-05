@@ -1,0 +1,4 @@
+{
+  "*.php": "php -l",
+  "*": "prettier --ignore-unknown --write"
+}

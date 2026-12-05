@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   REQUIRED_PHP_EXTENSIONS: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
@@ -32,7 +37,7 @@ jobs:
           ini-values: opcache.jit=disable
           coverage: none
 
-      - name: "Cache composer dependencies"
+      - name: 'Cache composer dependencies'
         uses: actions/cache@v6
         with:
           path: ~/.composer/cache

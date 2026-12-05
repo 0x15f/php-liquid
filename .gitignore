@@ -17,3 +17,6 @@ tests/cache
 .review-gems
 performance/comparison/artifacts
 performance/comparison/rust/target
+
+/node_modules/
+/dist/
