@@ -86,6 +86,28 @@ test('escape', function () {
 
 test('escape once', function () {
     expect($this->filters->invoke($this->context, 'escape_once', '&lt;strong&gt;Hulk</strong>'))->toBe('&lt;strong&gt;Hulk&lt;/strong&gt;');
+    expect($this->filters->invoke($this->context, 'escape_once', '&#00000000065;'))->toBe('&#00000000065;');
+    expect($this->filters->invoke($this->context, 'escape_once', '&CounterClockwiseContourIntegral;'))->toBe('&CounterClockwiseContourIntegral;');
+});
+
+test('escape once fails closed or escapes hostile input', function () {
+    $oldBacktrackLimit = ini_get('pcre.backtrack_limit');
+    ini_set('pcre.backtrack_limit', '1000');
+
+    try {
+        foreach (['<i>&'.str_repeat('a', 50000), '<i>&#'.str_repeat('1', 50000)] as $input) {
+            try {
+                $result = $this->filters->invoke($this->context, 'escape_once', $input);
+                expect($result)->not->toContain('<i>');
+                expect($result)->toContain('&lt;i&gt;');
+            } catch (InvalidArgumentException) {
+            }
+        }
+    } finally {
+        if ($oldBacktrackLimit !== false) {
+            ini_set('pcre.backtrack_limit', $oldBacktrackLimit);
+        }
+    }
 });
 
 test('base64 encode', function () {
@@ -135,6 +157,25 @@ test('strip html', function () {
     expect($this->filters->invoke($this->context, 'strip_html', "<!-- foo bar \n test -->test"))->toBe('test');
     expect($this->filters->invoke($this->context, 'strip_html', null))->toBe('');
     expect($this->filters->invoke($this->context, 'strip_html', '<<<script </script>script>foo;</script>'))->toBe('foo;');
+});
+
+test('strip_html fails closed when PCRE reaches its backtrack limit', function () {
+    $oldBacktrackLimit = ini_get('pcre.backtrack_limit');
+    ini_set('pcre.backtrack_limit', '1000');
+
+    try {
+        foreach ([
+            '<b><script'.str_repeat('x', 50000).'</script>',
+            '<b><!--'.str_repeat('-', 50000).'-->',
+        ] as $input) {
+            expect(fn () => $this->filters->invoke($this->context, 'strip_html', $input))
+                ->toThrow(InvalidArgumentException::class);
+        }
+    } finally {
+        if ($oldBacktrackLimit !== false) {
+            ini_set('pcre.backtrack_limit', $oldBacktrackLimit);
+        }
+    }
 });
 
 test('join', function () {
