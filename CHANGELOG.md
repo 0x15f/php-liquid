@@ -1,5 +1,13 @@
 # Open-source release
 
+## [0.2.2](https://github.com/0x15f/php-liquid/compare/v0.2.1...v0.2.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* bound planner work and publish cache artifacts atomically ([26370b7](https://github.com/0x15f/php-liquid/commit/26370b782ea04226c636c4d214a0ba79c8923325))
+* bound planner work and publish cache artifacts atomically ([3e18197](https://github.com/0x15f/php-liquid/commit/3e18197e1cc2ff00a911b73524715575592aed0d))
+
 ## [0.2.1](https://github.com/0x15f/php-liquid/compare/v0.2.0...v0.2.1) (2026-12-05)
 
 ### Security fixes
