@@ -1113,6 +1113,9 @@ class StandardFilters extends FiltersProvider
         throw new InvalidArgumentException('cannot sort values of incompatible types');
     }
 
+    /**
+     * @return ($filter is 'has' ? bool|null : ($filter is 'findIndex' ? int|null : ($filter is 'find' ? mixed : list<mixed>|null)))
+     */
     protected function filterArray(mixed $input, mixed $property, mixed $targetValue, string $filter): mixed
     {
         $support = $this->filterSupport();

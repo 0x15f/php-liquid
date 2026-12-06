@@ -140,6 +140,7 @@ class ExpressionParser
         return str_contains($token->data, '.') ? (float) $token->data : (int) $token->data;
     }
 
+    /** @return bool|Literal|null */
     protected function parseLiteral(): mixed
     {
         $token = $this->tokenStream->consume(TokenType::Identifier);

@@ -15,11 +15,11 @@ abstract class FilesystemTemplatesCache extends MemoryTemplatesCache
 
     public function set(string $name, Template $template): void
     {
+        $this->saveCompiledTemplate($this->getCompiledPath($name), $template);
+
         if ($this->keepInMemory) {
             parent::set($name, $template);
         }
-
-        $this->saveCompiledTemplate($this->getCompiledPath($name), $template);
     }
 
     public function get(string $name): ?Template
@@ -48,11 +48,11 @@ abstract class FilesystemTemplatesCache extends MemoryTemplatesCache
 
     public function remove(string $name): void
     {
+        $this->removeFile($this->getCompiledPath($name));
+
         if ($this->keepInMemory) {
             parent::remove($name);
         }
-
-        unlink($this->getCompiledPath($name));
     }
 
     public function clear(): void
@@ -65,8 +65,27 @@ abstract class FilesystemTemplatesCache extends MemoryTemplatesCache
 
         foreach ($files as $file) {
             if ($file instanceof \SplFileInfo) {
-                unlink($file->getPathname());
+                $this->removeFile($file->getPathname());
             }
+        }
+    }
+
+    private function removeFile(string $path): void
+    {
+        if (! file_exists($path) && ! is_link($path)) {
+            return;
+        }
+
+        set_error_handler(static fn (): bool => true);
+        try {
+            $removed = unlink($path);
+        } finally {
+            restore_error_handler();
+        }
+
+        clearstatcache(true, $path);
+        if (! $removed && (file_exists($path) || is_link($path))) {
+            throw new \RuntimeException(sprintf('Unable to remove template cache artifact: %s', $path));
         }
     }
 

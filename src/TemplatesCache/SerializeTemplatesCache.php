@@ -2,13 +2,14 @@
 
 namespace Keepsuit\Liquid\TemplatesCache;
 
+use Keepsuit\Liquid\Support\AtomicFileWriter;
 use Keepsuit\Liquid\Template;
 
 class SerializeTemplatesCache extends FilesystemTemplatesCache
 {
     protected function saveCompiledTemplate(string $compiledPath, Template $template): void
     {
-        file_put_contents($compiledPath, serialize($template));
+        AtomicFileWriter::write($compiledPath, serialize($template));
     }
 
     protected function loadCompiledTemplate(string $compiledPath): ?Template

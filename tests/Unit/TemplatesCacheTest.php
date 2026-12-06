@@ -8,6 +8,7 @@ beforeEach(function () {
 
 test('templates cache', function (LiquidTemplatesCache $cache) {
     $cache->clear();
+    $cache->remove('missing');
 
     expect($cache)
         ->has('test')->toBe(false)
@@ -24,6 +25,7 @@ test('templates cache', function (LiquidTemplatesCache $cache) {
     $cachedTemplate = $cache->get('test');
     expect($cachedTemplate->render($renderContext))->toBe('Hello John');
 
+    $cache->remove('test');
     $cache->remove('test');
     expect($cache)
         ->has('test')->toBe(false)
@@ -97,3 +99,24 @@ test('filesystem cache does not memoize missing templates', function () {
     $writer->set('missing', parseSource('Hello'));
     expect($reader->get('missing'))->toBeInstanceOf(\Keepsuit\Liquid\Template::class);
 });
+
+test('failed disk publication preserves the previously cached template', function (string $backend) {
+    $class = 'Keepsuit\\Liquid\\TemplatesCache\\'.$backend;
+    $cache = new $class($this->tempDir, keepInMemory: true);
+    $original = parseSource('original');
+    $cache->set('test', $original);
+    $cache->get('test');
+    $path = $this->tempDir.'/'.hash('sha256', 'test').($backend === 'SerializeTemplatesCache' ? '' : '.php');
+    unlink($path);
+    mkdir($path);
+
+    try {
+        expect(fn () => $cache->set('test', parseSource('replacement')))
+            ->toThrow(RuntimeException::class, 'Unable to publish');
+        expect(glob($this->tempDir.'/.'.basename($path).'.tmp-*'))->toBe([]);
+        expect($cache->get('test')->render(new \Keepsuit\Liquid\Render\RenderContext))->toBe('original');
+        expect(fn () => $cache->remove('test'))->toThrow(RuntimeException::class, 'Unable to remove');
+    } finally {
+        rmdir($path);
+    }
+})->with(['SerializeTemplatesCache', 'VarExportTemplatesCache']);

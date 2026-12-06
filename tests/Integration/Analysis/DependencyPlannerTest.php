@@ -90,3 +90,28 @@ test('explicit snippet arguments override its implicit variable alias', function
     $plan = loadingPlan('{% for p in collection.products limit: 2 %}{% render "card", card: p %}{% endfor %}', ['card' => '{{ card.title }}']);
     expect($plan->fields('collection.products.*'))->toBe(['title']);
 });
+
+test('assignment invalidation consumes the same budget as dependency discovery', function () {
+    $environment = EnvironmentFactory::new()->build();
+    $source = str_repeat('{% if enabled %}', 8).'{{ product.title }}'.str_repeat('{% endif %}', 8);
+    $template = $environment->parseString($source);
+    $planner = new DependencyPlanner(fn (string $name) => $template, maxVisits: 50);
+
+    $plan = $planner->analyse($template);
+
+    expect($plan->paths)->toContain('product.title');
+    expect($plan->runtimeReasons)->toContain('analysis budget exceeded');
+    expect((new DependencyPlanner(fn (string $name) => $template))->analyse($template)->runtimeReasons)
+        ->not->toContain('analysis budget exceeded');
+});
+
+test('exhausted dependency discovery does not load another partial', function () {
+    $environment = EnvironmentFactory::new()
+        ->setFilesystem(new Keepsuit\Liquid\Tests\Stubs\StubFileSystem(['card' => '']))->build();
+    $template = $environment->parseString('{% render "card", item: product %}');
+    $planner = new DependencyPlanner(function (string $name): never {
+        throw new RuntimeException('Exhausted analysis must not load a partial.');
+    }, maxVisits: 3);
+
+    expect($planner->analyse($template)->runtimeReasons)->toContain('analysis budget exceeded');
+});
