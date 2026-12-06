@@ -19,7 +19,7 @@ final class DropMetadata
     private const CACHE_LIMIT = 512;
 
     /**
-     * @var array<string,mixed>
+     * @var array<class-string<Drop>, self>
      */
     protected static array $cache = [];
 

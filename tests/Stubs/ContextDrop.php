@@ -18,7 +18,12 @@ class ContextDrop extends Drop
 
     public function loopPos(): ?int
     {
-        return $this->context->get('forloop.index');
+        $position = $this->context->get('forloop.index');
+        if ($position === null || is_int($position)) {
+            return $position;
+        }
+
+        throw new \UnexpectedValueException('Expected an integer forloop.index.');
     }
 
     protected function liquidMethodMissing(string $name): mixed

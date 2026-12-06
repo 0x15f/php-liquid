@@ -5,6 +5,7 @@ namespace Keepsuit\Liquid\Compiler;
 use Keepsuit\Liquid\Nodes\Node;
 use Keepsuit\Liquid\Nodes\VariableLookup;
 use Keepsuit\Liquid\ParsedTemplate;
+use Keepsuit\Liquid\Support\AtomicFileWriter;
 
 class Compiler
 {
@@ -13,46 +14,10 @@ class Compiler
      */
     public function compileToFile(ParsedTemplate $template, string $compiledPath): void
     {
-        $directory = dirname($compiledPath);
+        AtomicFileWriter::write($compiledPath, $this->compile($template));
 
-        if (! is_dir($directory) && ! @mkdir($directory, 0755, true) && ! is_dir($directory)) {
-            throw new \RuntimeException(sprintf('Unable to create compiled template directory: %s', $directory));
-        }
-
-        $source = $this->compile($template);
-        $temporaryPath = $directory.'/.'.basename($compiledPath).'.tmp-'.bin2hex(random_bytes(8));
-
-        try {
-            $bytesWritten = file_put_contents($temporaryPath, $source);
-
-            if ($bytesWritten !== strlen($source)) {
-                throw new \RuntimeException(sprintf('Unable to write compiled template artifact: %s', $compiledPath));
-            }
-
-            $this->publishArtifact($temporaryPath, $compiledPath);
-
-            if (function_exists('opcache_invalidate')) {
-                opcache_invalidate($compiledPath, true);
-            }
-        } finally {
-            if (is_file($temporaryPath)) {
-                unlink($temporaryPath);
-            }
-        }
-    }
-
-    private function publishArtifact(string $temporaryPath, string $compiledPath): void
-    {
-        set_error_handler(static fn (): bool => true);
-
-        try {
-            $published = rename($temporaryPath, $compiledPath);
-        } finally {
-            restore_error_handler();
-        }
-
-        if (! $published) {
-            throw new \RuntimeException(sprintf('Unable to publish compiled template artifact: %s', $compiledPath));
+        if (function_exists('opcache_invalidate')) {
+            opcache_invalidate($compiledPath, true);
         }
     }
 

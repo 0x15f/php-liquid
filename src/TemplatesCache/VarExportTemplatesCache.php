@@ -2,6 +2,7 @@
 
 namespace Keepsuit\Liquid\TemplatesCache;
 
+use Keepsuit\Liquid\Support\AtomicFileWriter;
 use Keepsuit\Liquid\Template;
 use Symfony\Component\VarExporter\VarExporter;
 
@@ -27,7 +28,7 @@ class VarExportTemplatesCache extends FilesystemTemplatesCache
     {
         $compiledTemplate = VarExporter::export($template);
 
-        file_put_contents($compiledPath, '<?php return '.$compiledTemplate.';');
+        AtomicFileWriter::write($compiledPath, '<?php return '.$compiledTemplate.';');
 
         if (function_exists('opcache_invalidate')) {
             opcache_invalidate($compiledPath, true);

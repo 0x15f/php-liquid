@@ -4,7 +4,6 @@ namespace Keepsuit\Liquid\Compiler;
 
 use Keepsuit\Liquid\Condition\Condition;
 use Keepsuit\Liquid\Contracts\CanBeCompiled;
-use Keepsuit\Liquid\Contracts\CanBeExported;
 use Keepsuit\Liquid\Contracts\CanBeStreamed;
 use Keepsuit\Liquid\Contracts\Disableable;
 use Keepsuit\Liquid\Exceptions\TagDisabledException;
@@ -74,8 +73,7 @@ final class CompilerContext
     /** @var array<string, string> */
     private array $fallbackLookupProperties = [];
 
-    /** @var array<string, true> */
-    private array $arrayReferences = [];
+    private readonly ValueEncoder $values;
 
     /** @var array<int, array{node: Node, source: ?string}> */
     private array $extensionSources = [];
@@ -102,7 +100,10 @@ final class CompilerContext
         return '$temp'.$this->temporaryCount++;
     }
 
-    public function __construct(private CodeBuilder $builder = new CodeBuilder, private readonly bool $bounded = true) {}
+    public function __construct(private CodeBuilder $builder = new CodeBuilder, private readonly bool $bounded = true)
+    {
+        $this->values = new ValueEncoder;
+    }
 
     public function isRendering(): bool
     {
@@ -423,7 +424,7 @@ final class CompilerContext
     public function writeText(string $value): static
     {
         if ($value !== '') {
-            $this->writeOutput($this->writeLiteral($value), length: strlen($value));
+            $this->writeOutput(ValueEncoder::literal($value), length: strlen($value));
         }
 
         return $this;
@@ -748,31 +749,7 @@ final class CompilerContext
 
     public function writeValue(mixed $value): string
     {
-        if ($value instanceof CanBeExported && ($exported = $value->export($this)) !== null) {
-            return $exported;
-        }
-
-        if ($value instanceof \UnitEnum) {
-            return var_export($value, true);
-        }
-
-        if (is_string($value)) {
-            return $this->writeExpressionString($value);
-        }
-
-        if (is_array($value)) {
-            return $this->writeArrayValue($value, cached: false);
-        }
-
-        if (is_object($value)) {
-            return $this->writeSerializedObject($value);
-        }
-
-        if (is_resource($value)) {
-            throw new \RuntimeException('Unable to safely encode a compiler value containing a resource.');
-        }
-
-        return var_export($value, true);
+        return $this->values->encode($value, $this);
     }
 
     public function writeClassName(string $class): string
@@ -868,61 +845,6 @@ final class CompilerContext
             : $this->writeRuntimeValue($condition).'->evaluate($context)';
     }
 
-    private function writeSerializedObject(object $value): string
-    {
-        // Keep generated artifacts independent from Symfony's object exporter.
-        $this->assertNoResources($value);
-
-        try {
-            $serialized = serialize($value);
-        } catch (\Throwable $exception) {
-            throw new \RuntimeException('Unable to safely encode a compiler value.', previous: $exception);
-        }
-
-        return '\\unserialize('.$this->writeValue($serialized).')';
-    }
-
-    /**
-     * @param  array<int,true>  $seenObjects
-     * @param  array<string,true>  $seenReferences
-     */
-    private function assertNoResources(mixed $value, array &$seenObjects = [], array &$seenReferences = []): void
-    {
-        if (is_resource($value)) {
-            throw new \RuntimeException('Unable to safely encode a compiler value containing a resource.');
-        }
-
-        if (is_array($value)) {
-            foreach ($value as $key => $item) {
-                $reference = \ReflectionReference::fromArrayElement($value, $key);
-                if ($reference !== null) {
-                    $referenceId = $reference->getId();
-                    if (isset($seenReferences[$referenceId])) {
-                        continue;
-                    }
-                    $seenReferences[$referenceId] = true;
-                }
-                $this->assertNoResources($item, $seenObjects, $seenReferences);
-            }
-
-            return;
-        }
-
-        if (! is_object($value)) {
-            return;
-        }
-
-        $objectId = spl_object_id($value);
-        if (isset($seenObjects[$objectId])) {
-            return;
-        }
-
-        $seenObjects[$objectId] = true;
-        // Casting includes inherited private state once, omits static and
-        // uninitialized properties, and preserves array reference identities.
-        $this->assertNoResources((array) $value, $seenObjects, $seenReferences);
-    }
-
     public function writeRuntimeValue(mixed $value): string
     {
         return $this->registerFallbackValue($value);
@@ -941,36 +863,7 @@ final class CompilerContext
             return $this->writeValue($value);
         }
 
-        return $this->writeArrayValue($value, cached: true);
-    }
-
-    private function writeArrayValue(array $value, bool $cached): string
-    {
-        $entries = [];
-        $isList = array_is_list($value);
-
-        foreach ($value as $key => $item) {
-            $reference = \ReflectionReference::fromArrayElement($value, $key);
-            $referenceId = $reference?->getId();
-            if ($referenceId !== null) {
-                if (isset($this->arrayReferences[$referenceId])) {
-                    throw new \RuntimeException('Unable to safely encode a recursive compiler array.');
-                }
-                $this->arrayReferences[$referenceId] = true;
-            }
-
-            try {
-                $entries[] = ($isList ? '' : $this->writeValue($key).' => ').($cached
-                    ? $this->writeCachedValue($item)
-                    : $this->writeValue($item));
-            } finally {
-                if ($referenceId !== null) {
-                    unset($this->arrayReferences[$referenceId]);
-                }
-            }
-        }
-
-        return '['.implode(', ', $entries).']';
+        return $this->values->encodeArray($value, $this, cached: true);
     }
 
     /**
@@ -1049,43 +942,5 @@ final class CompilerContext
     public function getSource(): string
     {
         return $this->builder->getSource();
-    }
-
-    private function writeLiteral(string $value): string
-    {
-        $value = strtr($value, [
-            '\\' => '\\\\',
-            '"' => '\\"',
-            '$' => '\\$',
-            "\n" => '\\n',
-            "\r" => '\\r',
-            "\t" => '\\t',
-            "\v" => '\\v',
-            "\e" => '\\e',
-            "\f" => '\\f',
-        ]);
-
-        $value = preg_replace_callback(
-            '/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/',
-            static fn (array $match): string => sprintf('\\x%02X', ord($match[0])),
-            $value,
-        );
-
-        assert($value !== null);
-
-        return '"'.$value.'"';
-    }
-
-    private function writeExpressionString(string $value): string
-    {
-        if (preg_match('/[\\x00-\\x1F\\x7F]/', $value) === 1) {
-            return $this->writeLiteral($value);
-        }
-
-        return "'".str_replace(
-            ['\\', "'"],
-            ['\\\\', "\\'"],
-            $value,
-        )."'";
     }
 }

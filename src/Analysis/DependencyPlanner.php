@@ -88,13 +88,7 @@ final class DependencyPlanner
     /** @param array<string, ?string> $aliases */
     private function walk(mixed $node, array &$aliases, int $depth = 0): void
     {
-        if ($this->exhausted) {
-            return;
-        }
-        if (++$this->visits > $this->maxVisits) {
-            $this->exhausted = true;
-            $this->reasons['analysis budget exceeded'] = true;
-
+        if (! $this->visit()) {
             return;
         }
         if ($depth > 128) {
@@ -109,6 +103,9 @@ final class DependencyPlanner
             foreach ($node->lookups as $key) {
                 if ($key instanceof VariableLookup) {
                     $this->walk($key, $aliases, $depth + 1);
+                    if ($this->exhausted) {
+                        break;
+                    }
                 }
             }
 
@@ -117,6 +114,9 @@ final class DependencyPlanner
         if ($node instanceof BodyNode) {
             foreach ($node->children() as $child) {
                 $this->walk($child, $aliases, $depth + 1);
+                if ($this->exhausted) {
+                    break;
+                }
             }
 
             return;
@@ -132,6 +132,9 @@ final class DependencyPlanner
             $meta = $node->dependencyMetadata();
             foreach ([$meta['collection'], $meta['limit'], $meta['offset']] as $expression) {
                 $this->walk($expression, $aliases, $depth + 1);
+                if ($this->exhausted) {
+                    return;
+                }
             }
             $path = $this->path($meta['collection'], $aliases);
             $limit = is_int($meta['limit']) ? $meta['limit'] : null;
@@ -155,6 +158,9 @@ final class DependencyPlanner
             $meta = $node->dependencyMetadata();
             foreach ([$meta['template'], $meta['value'], ...array_values($meta['attributes'])] as $expression) {
                 $this->walk($expression, $aliases, $depth + 1);
+                if ($this->exhausted) {
+                    return;
+                }
             }
             if (! is_string($meta['template'])) {
                 $this->reasons['dynamic snippet name'] = true;
@@ -196,6 +202,9 @@ final class DependencyPlanner
         foreach ($children as $child) {
             $inner = $aliases;
             $this->walk($child, $inner, $depth + 1);
+            if ($this->exhausted) {
+                break;
+            }
         }
         if ($node instanceof Tag) {
             $this->reasons['conditional or unsupported tag: '.$node::tagName()] = true;
@@ -214,10 +223,25 @@ final class DependencyPlanner
         };
     }
 
+    private function visit(): bool
+    {
+        if ($this->exhausted) {
+            return false;
+        }
+        if (++$this->visits > $this->maxVisits) {
+            $this->exhausted = true;
+            $this->reasons['analysis budget exceeded'] = true;
+
+            return false;
+        }
+
+        return true;
+    }
+
     /** @param array<string, ?string> $aliases */
     private function invalidateAssignments(mixed $node, array &$aliases, int $depth = 0): void
     {
-        if ($this->exhausted) {
+        if (! $this->visit()) {
             return;
         }
         if ($depth > 128 || $node instanceof RenderTag) {
@@ -228,6 +252,9 @@ final class DependencyPlanner
         }
         foreach ($this->children($node) as $child) {
             $this->invalidateAssignments($child, $aliases, $depth + 1);
+            if ($this->exhausted) {
+                break;
+            }
         }
     }
 }
