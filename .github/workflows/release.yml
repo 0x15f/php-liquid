@@ -30,7 +30,7 @@ jobs:
       - name: Propose version and changelog or create draft release
         if: github.ref == 'refs/heads/main'
         id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       # GITHUB_TOKEN-created PRs and tags do not trigger further workflows.
